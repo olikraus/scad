@@ -56,9 +56,9 @@ default_arch_fn            = 128; // Circle resolution ($fn) for inner arch & cu
 // --- Helper functions ---
 function dim_from_bricks(count) = count * (brick_length + mortar_gap_x) + brick_depth;
 
-function height_from_courses(courses, top_mortar_gap = false) =
+function height_from_courses(courses) =
     let(c = max(floor(courses), 1))
-    c * brick_height + max(c - 1, 0) * mortar_gap_z + (top_mortar_gap ? mortar_gap_z : 0);
+    c * brick_height + max(c - 1, 0) * mortar_gap_z;
 
 function arch_outer_radius(height_bricks) =
     height_bricks * brick_height + max(height_bricks - 1, 0) * mortar_gap_z;
@@ -107,9 +107,9 @@ module brick_layer_mm(mirror_flag, x_mm, y_mm) {
 }
 
 // Column built from exact millimeter footprint (x_mm, y_mm) and height in brick courses
-module column_mm(courses, x_mm, y_mm, top_mortar_gap = false) {
+module column_mm(courses, x_mm, y_mm) {
     c       = max(floor(courses), 1);
-    total_h = height_from_courses(c, top_mortar_gap);
+    total_h = height_from_courses(c);
     core_x  = max(x_mm - 2 * mortar_depth_mm, 0.1);
     core_y  = max(y_mm - 2 * mortar_depth_mm, 0.1);
 
@@ -127,12 +127,11 @@ module column_mm(courses, x_mm, y_mm, top_mortar_gap = false) {
 }
 
 // Convenience wrapper using brick counts (w_bricks, l_bricks)
-module column(height_in_bricks, w_bricks = default_w_bricks, l_bricks = default_l_bricks, top_mortar_gap = false) {
+module column(height_in_bricks, w_bricks = default_w_bricks, l_bricks = default_l_bricks) {
     column_mm(
         height_in_bricks,
         dim_from_bricks(max(floor(w_bricks), 1)),
-        dim_from_bricks(max(floor(l_bricks), 1)),
-        top_mortar_gap
+        dim_from_bricks(max(floor(l_bricks), 1))
     );
 }
 
@@ -226,8 +225,7 @@ module lower_pier_section(
     base_courses   = default_arch_base_z_bricks,
     w_bricks       = default_w_bricks,
     l_bricks       = default_l_bricks,
-    arch_height    = default_arch_height_bricks,
-    top_mortar_gap = true
+    arch_height    = default_arch_height_bricks
 ) {
     width_mm  = dim_from_bricks(max(floor(w_bricks), 1));
     length_mm = dim_from_bricks(max(floor(l_bricks), 1));
@@ -238,10 +236,10 @@ module lower_pier_section(
 
     union() {
         translate([-pier_x, 0, 0])
-            column_mm(base_courses, pier_w, length_mm, top_mortar_gap);
+            column_mm(base_courses, pier_w, length_mm);
 
         translate([pier_x, 0, 0])
-            column_mm(base_courses, pier_w, length_mm, top_mortar_gap);
+            column_mm(base_courses, pier_w, length_mm);
     }
 }
 
@@ -251,7 +249,6 @@ module upper_arch_section(
     w_bricks       = default_w_bricks,
     l_bricks       = default_l_bricks,
     arch_height    = default_arch_height_bricks,
-    top_mortar_gap = false,
     arch_fn        = default_arch_fn
 ) {
     width_mm  = dim_from_bricks(max(floor(w_bricks), 1));
@@ -260,7 +257,7 @@ module upper_arch_section(
 
     union() {
         difference() {
-            column_mm(upper_courses, width_mm, length_mm, top_mortar_gap);
+            column_mm(upper_courses, width_mm, length_mm);
 
             // Shift semicircular cutout down by 0.01 to avoid coplanar faces at baseline
             translate([0, 0, -cut_eps])
@@ -283,13 +280,13 @@ module gateway_column(
     base_c     = max(floor(arch_base_z_bricks), 1);
     total_c    = max(floor(total_height_bricks), base_c + 1);
     upper_c    = total_c - base_c;
-    baseline_z = height_from_courses(base_c, true);
+    baseline_z = height_from_courses(base_c);
 
     union() {
-        lower_pier_section(base_c, w_bricks, l_bricks, arch_height, true);
+        lower_pier_section(base_c, w_bricks, l_bricks, arch_height);
 
         translate([0, 0, baseline_z])
-            upper_arch_section(upper_c, w_bricks, l_bricks, arch_height, false, arch_fn);
+            upper_arch_section(upper_c, w_bricks, l_bricks, arch_height, arch_fn);
     }
 }
 
