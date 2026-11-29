@@ -1,3 +1,14 @@
+/*
+
+    gleisbett.scad
+    
+    optimized for 0.2mm layer height for the slicer
+    
+
+
+*/
+
+
 // --- Globale Standardwerte für den Querschnitt & Auflösung ---
 default_w_top      = 20.0;  // Breite Oberkante Gleisbett (mm)
 default_w_bottom   = 20.0;  // Breite Unterkante Gleisbett (mm)
@@ -50,6 +61,8 @@ function arc_pt(r, ang, z) = [r * cos(ang), r * sin(ang), z];
 
 
 // --- Basis-Modul: Gerades Gleisbett (direkte Polyhedron-Implementierung) ---
+
+
 module gleisbett_gerade(
     laenge,
     starthoehe,
@@ -88,23 +101,38 @@ module gleisbett_gerade(
 
     side_faces = [
         for (i = [0 : steps - 1])
-            let(a = i * 4, b = (i + 1) * 4)
+            let(
+                a  = i * 4,
+                b  = (i + 1) * 4,
+                q0 = [a + 0, b + 0, b + 1, a + 1], // Unterseite
+                q1 = [a + 1, b + 1, b + 2, a + 2], // +Y Seite
+                q2 = [a + 2, b + 2, b + 3, a + 3], // Oberseite
+                q3 = [a + 3, b + 3, b + 0, a + 0]  // -Y Seite
+            )
             each [
-                [a + 0, b + 0, b + 1, a + 1], // Unterseite
-                [a + 1, b + 1, b + 2, a + 2], // +Y Seite
-                [a + 2, b + 2, b + 3, a + 3], // Oberseite
-                [a + 3, b + 3, b + 0, a + 0]  // -Y Seite
+                [q0[0], q0[1], q0[2]], [q0[0], q0[2], q0[3]],
+                [q1[0], q1[1], q1[2]], [q1[0], q1[2], q1[3]],
+                [q2[0], q2[1], q2[2]], [q2[0], q2[2], q2[3]],
+                [q3[0], q3[1], q3[2]], [q3[0], q3[2], q3[3]]
             ]
     ];
 
     last = steps * 4;
-    start_cap = [1, 2, 3, 0]; // [0, 3, 2, 1];
-    end_cap   = [last + 3, last + 2, last + 1, last + 0]; // [last + 1, last + 2, last + 3, last + 0];
+    sc   = [1, 2, 3, 0];
+    ec   = [last + 3, last + 2, last + 1, last + 0];
 
-    faces = concat(side_faces, [start_cap, end_cap]);
+    faces = concat(
+        side_faces,
+        [
+            [sc[0], sc[1], sc[2]], [sc[0], sc[2], sc[3]],
+            [ec[0], ec[1], ec[2]], [ec[0], ec[2], ec[3]]
+        ]
+    );
 
     polyhedron(points = points, faces = faces, convexity = 10);
 }
+
+
 
 // --- Modul n_gerade(): boolesche Steigungs-Flags & Überlänge extra ---
 module n_gerade(
@@ -248,6 +276,7 @@ module n_14908(
 }
 
 // --- Modul n_bogen(): Startwinkel = 0, boolesche Steigungs-Flags & extra-Overlap ---
+
 module n_bogen(
     radius,
     winkel,
@@ -297,21 +326,34 @@ module n_bogen(
 
     side_faces = [
         for (i = [0 : steps - 1])
-            let(a = i * 4, b = (i + 1) * 4)
+            let(
+                a  = i * 4,
+                b  = (i + 1) * 4,
+                q0 = cw ? [a + 0, a + 1, b + 1, b + 0] : [a + 0, b + 0, b + 1, a + 1],
+                q1 = cw ? [a + 1, a + 2, b + 2, b + 1] : [a + 1, b + 1, b + 2, a + 2],
+                q2 = cw ? [a + 2, a + 3, b + 3, b + 2] : [a + 2, b + 2, b + 3, a + 3],
+                q3 = cw ? [a + 3, a + 0, b + 0, b + 3] : [a + 3, b + 3, b + 0, a + 0]
+            )
             each [
-                cw ? [a + 0, a + 1, b + 1, b + 0] : [a + 0, b + 0, b + 1, a + 1],
-                cw ? [a + 1, a + 2, b + 2, b + 1] : [a + 1, b + 1, b + 2, a + 2],
-                cw ? [a + 2, a + 3, b + 3, b + 2] : [a + 2, b + 2, b + 3, a + 3],
-                cw ? [a + 3, a + 0, b + 0, b + 3] : [a + 3, b + 3, b + 0, a + 0]
+                [q0[0], q0[1], q0[2]], [q0[0], q0[2], q0[3]],
+                [q1[0], q1[1], q1[2]], [q1[0], q1[2], q1[3]],
+                [q2[0], q2[1], q2[2]], [q2[0], q2[2], q2[3]],
+                [q3[0], q3[1], q3[2]], [q3[0], q3[2], q3[3]]
             ]
     ];
 
     last = steps * 4;
-    start_cap = cw ? [0, 3, 2, 1] : [0, 1, 2, 3];
-    end_cap   = cw ? [last + 1, last + 2, last + 3, last + 0] : [last + 1, last + 0, last + 3, last + 2];
+    sc   = cw ? [0, 3, 2, 1] : [0, 1, 2, 3];
+    ec   = cw ? [last + 1, last + 2, last + 3, last + 0] : [last + 1, last + 0, last + 3, last + 2];
 
-    faces = concat(side_faces, [start_cap, end_cap]);
-
+    faces = concat(
+        side_faces,
+        [
+            [sc[0], sc[1], sc[2]], [sc[0], sc[2], sc[3]],
+            [ec[0], ec[1], ec[2]], [ec[0], ec[2], ec[3]]
+        ]
+    );
+    
     polyhedron(points = points, faces = faces, convexity = 10);
 }
 
@@ -1004,6 +1046,7 @@ module n_r1_270(
 // =========================================================================
 
 /*
+
 // Geraden
 translate([0,    0, 0]) n_14903();
 translate([50,   0, 0]) n_14904();
@@ -1029,23 +1072,12 @@ translate([1300, 0, 0]) n_14963_14916();
 translate([1400, 0, 0]) n_r1_90();
 translate([1500, 0, 0]) n_r2_90();
 translate([1600, 0, 0]) n_r1_120();
+
+
 */
-
-
-
 
 h = 50;
 
-
-
-/*
-difference()
-{
-    translate([0, 0, 20]) n_14904();
-    translate([0,0,-100])
-    cube([400,400,200], center=true);
-}
-*/
 
 
 
@@ -1055,7 +1087,7 @@ translate([00,0,5])
 union()
 {
 translate([289.3,10,0])
-// innenring
+//===== innenring =====
 union() {
     
     
@@ -1099,15 +1131,16 @@ union() {
 
     union() {
         
-    translate([-175-20,130-170,-5])
-    cube([62,100,h]);
+        translate([-175-20,130-170,-5])
+        cube([62,100,h]);
 
-    translate([-100-20,180-170,-5])
-    rotate([0,0,55])
-    cube([45,90,h*0.95]);
+        translate([-100-20,180-170,-5])
+        rotate([0,0,55])
+        cube([45,90,h*0.95]);
         
         
-        /* linke seite mit abzweigung nach rechts in den innenring */
+        //===== linke seite mit abzweigung nach rechts in den innenring =====
+        
         translate([-194.6, -104.2, h]) n_14963_14916();  // weiche nach rechts
         translate([-194.6, -104.2-104.2, h]) 
             n_14904(
@@ -1132,7 +1165,7 @@ union() {
                 endsteigung   = true
         );   
         
-        /* oberer halbkreis */
+        //===== oberer halbkreis =====
         translate([0,194.6,0])
         rotate([0,0,90]) {
             translate([0, 0, 0]) n_r1_90(
@@ -1161,7 +1194,7 @@ union() {
             );
         }
         
-        /* unterer halbkreis */
+        //===== unterer halbkreis =====
         translate([0,-104.2-104.2,0])
         mirror([0,1,0])
         translate([0,194.6,0])
@@ -1190,14 +1223,9 @@ union() {
                         endhoehe      = h*5/12,
                         endsteigung   = false
             );
-        }
-        
-    
-        
-        
+        }    
     }
     
-
         for( i =[0:6] ) {
             translate([-190,-200+i*40,0.01])
             rotate([0,0,90])
@@ -1214,7 +1242,7 @@ union() {
     }
 
 
-    /* rechte seite mit weiche */
+    //===== rechte seite mit weiche =====
     translate([17.2+104.2+194.6, -104.2, h*5/12]) 
         n_14961_14916();  // weiche nach links
     translate([17.2+104.2+194.6, -104.2-104.2, h*5/12]) n_14904(
@@ -1255,3 +1283,4 @@ union() {
 translate([0,0,-100])
 cube([1000,1000,200], center=true);
 }  // difference
+
