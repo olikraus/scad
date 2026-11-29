@@ -259,6 +259,10 @@ module upper_arch_section(
 ) {
     width_mm  = dim_from_bricks(max(floor(w_bricks), 1));
     length_mm = dim_from_bricks(max(floor(l_bricks), 1));
+    total_h   = height_from_courses(upper_courses, top_mortar_gap);
+    core_x    = max(width_mm - 2 * mortar_depth_mm, 0.1);
+    core_y    = max(length_mm - 2 * mortar_depth_mm, 0.1);
+    core_h    = recess_top_core ? max(total_h - mortar_gap_z, 0.1) : total_h;
     cut_eps   = 0.01;
 
     union() {
@@ -271,7 +275,184 @@ module upper_arch_section(
         }
 
         round_arch(arch_height, length_mm, arch_fn);
+
+        if (recess_top_core) {
+            translate([-core_x / 2, -core_y / 2, 0])
+                render(convexity = 10)
+                top_wave_noise_cap(
+                    x_len = core_x,
+                    y_len = core_y,
+                    z_top = total_h,
+                    nx = 24,
+                    ny = 12,
+                    base_h = 0.15,
+                    wave_amp = 0.05,
+                    noise_amp = 0.1,
+                    seed = 42,
+                    overlap = mortar_gap_z
+                );
+        }
     }
+}
+
+// Deckplatte mit Wellenmuster + Rauschen (von Grund auf neu aufgebaut für ein sauberes, geschlossenes Mesh)
+module top_wave_noise_cap(
+    x_len,
+    y_len,
+    z_top,
+    nx = 16,
+    ny = 8,
+    base_h = 0.2,
+    wave_amp = 0.05,
+    noise_amp = 0.08,
+    freq_x = 0.45,
+    freq_y = 0.35,
+    seed = 42,
+    overlap = 0.5
+) {
+    gx = max(floor(nx), 1);
+    gy = max(floor(ny), 1);
+    cols = gx + 1;
+    rows = gy + 1;
+    grid_n = cols * rows;
+
+    z_bot = z_top - overlap;
+    z_base = z_bot + base_h;
+
+    phases = rands(0, 360, 4, seed + 1);
+    rnd_z  = rands(-noise_amp, noise_amp, grid_n, seed + 2);
+
+    // 1. Top points (noisy/wavy surface)
+    top_pts = [
+        for (iy = [0 : rows - 1])
+            for (ix = [0 : cols - 1])
+                let(
+                    x = ix * (x_len / gx),
+                    y = iy * (y_len / gy),
+                    w1 = sin(x * freq_x * 360 + phases[0]) * cos(y * freq_y * 360 + phases[1]),
+                    w2 = cos((x + y) * ((freq_x + freq_y) * 0.5) * 180 + phases[2]),
+                    dz = wave_amp * (0.7 * w1 + 0.3 * w2) + rnd_z[iy * cols + ix],
+                    z = max(z_base + dz, z_bot + 0.02)
+                )
+                [x, y, z]
+    ];
+
+    // 2. Bottom points (flat base at z_bot)
+    bot_pts = [
+        for (iy = [0 : rows - 1])
+            for (ix = [0 : cols - 1])
+                let(
+                    x = ix * (x_len / gx),
+                    y = iy * (y_len / gy)
+                )
+                [x, y, z_bot]
+    ];
+
+    points = concat(top_pts, bot_pts);
+
+    // 3. Top faces (+Z normal)
+    top_faces = [
+        for (iy = [0 : gy - 1])
+            for (ix = [0 : gx - 1])
+                let(
+                    a = iy * cols + ix,
+                    b = iy * cols + (ix + 1),
+                    c = (iy + 1) * cols + (ix + 1),
+                    d = (iy + 1) * cols + ix
+                )
+                each [
+                    [a, b, c],
+                    [a, c, d]
+                ]
+    ];
+
+    // 4. Bottom faces (-Z normal)
+    bot_faces = [
+        for (iy = [0 : gy - 1])
+            for (ix = [0 : gx - 1])
+                let(
+                    a = grid_n + iy * cols + ix,
+                    b = grid_n + iy * cols + (ix + 1),
+                    c = grid_n + (iy + 1) * cols + (ix + 1),
+                    d = grid_n + (iy + 1) * cols + ix
+                )
+                each [
+                    [a, c, b],
+                    [a, d, c]
+                ]
+    ];
+
+    // 5. Front wall (iy = 0, normal -Y)
+    front_faces = [
+        for (ix = [0 : gx - 1])
+            let(
+                k0 = ix,
+                k1 = ix + 1,
+                k0_b = grid_n + ix,
+                k1_b = grid_n + ix + 1
+            )
+            each [
+                [k1, k0, k1_b],
+                [k0, k0_b, k1_b]
+            ]
+    ];
+
+    // 6. Back wall (iy = gy, normal +Y)
+    back_faces = [
+        for (ix = [0 : gx - 1])
+            let(
+                row_t = gy * cols,
+                k0 = row_t + ix,
+                k1 = row_t + ix + 1,
+                k0_b = grid_n + row_t + ix,
+                k1_b = grid_n + row_t + ix + 1
+            )
+            each [
+                [k0, k1, k0_b],
+                [k1, k1_b, k0_b]
+            ]
+    ];
+
+    // 7. Left wall (ix = 0, normal -X)
+    left_faces = [
+        for (iy = [0 : gy - 1])
+            let(
+                k0 = iy * cols,
+                k1 = (iy + 1) * cols,
+                k0_b = grid_n + iy * cols,
+                k1_b = grid_n + (iy + 1) * cols
+            )
+            each [
+                [k1, k1_b, k0],
+                [k0, k1_b, k0_b]
+            ]
+    ];
+
+    // 8. Right wall (ix = gx, normal +X)
+    right_faces = [
+        for (iy = [0 : gy - 1])
+            let(
+                k0 = iy * cols + gx,
+                k1 = (iy + 1) * cols + gx,
+                k0_b = grid_n + iy * cols + gx,
+                k1_b = grid_n + (iy + 1) * cols + gx
+            )
+            each [
+                [k0, k0_b, k1],
+                [k1, k0_b, k1_b]
+            ]
+    ];
+
+    faces = concat(
+        top_faces,
+        bot_faces,
+        front_faces,
+        back_faces,
+        left_faces,
+        right_faces
+    );
+
+    polyhedron(points = points, faces = faces, convexity = 10);
 }
 
 // --- Combined Gateway (Lower Two Columns + Upper Arch Section) ---
