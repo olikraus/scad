@@ -44,9 +44,10 @@ mortar_gap_z     = mortar_gap+0.2; // Vertical joint height (between brick cours
 mortar_depth_mm  = mortar_gap+0.1; // Joint depth (recess of inner core / ring & cutout clearance)
 
 // Overall gateway / column dimensions
-default_w_bricks      = 6;
-default_l_bricks      = 3;
-default_height_bricks = 10;
+default_arch_count    = is_undef(default_arch_count) ? 1 : default_arch_count; // Number of archways (n)
+default_w_bricks      = is_undef(default_w_bricks) ? 1 : default_w_bricks; // Width of a single lower column/pier (in brick units; 1 = 1.5 brick width)
+default_l_bricks      = is_undef(default_l_bricks) ? 3 : default_l_bricks;
+default_height_bricks = is_undef(default_height_bricks) ? 10 : default_height_bricks;
 
 // Arch defaults
 default_arch_height_bricks = 5;   // Height of semicircular arch in brick courses
@@ -223,58 +224,72 @@ module round_arch(
     }
 }
 
-// --- Lower Section: Simply Two Columns (Left + Right) with Gap Between ---
+// --- Lower Section: Columns (Piers) with Arches Between ---
 module lower_pier_section(
+    n              = default_arch_count,
     base_courses   = default_arch_base_z_bricks,
     w_bricks       = default_w_bricks,
     l_bricks       = default_l_bricks,
     arch_height    = default_arch_height_bricks,
     top_mortar_gap = true
 ) {
-    width_mm  = dim_from_bricks(max(floor(w_bricks), 1));
+    n_arch    = max(floor(n), 1);
+    pier_w    = dim_from_bricks(max(floor(w_bricks), 1));
     length_mm = dim_from_bricks(max(floor(l_bricks), 1));
-
-    opening_w = 2 * arch_inner_radius(arch_height);
-    pier_w    = max((width_mm - opening_w) / 2, brick_depth + 2 * mortar_gap_x);
-    pier_x    = (width_mm - pier_w) / 2;
+    arch_w    = 2 * arch_inner_radius(arch_height);
+    pitch     = pier_w + arch_w;
+    total_w   = (n_arch + 1) * pier_w + n_arch * arch_w;
 
     union() {
-        translate([-pier_x, 0, 0])
-            column_mm(base_courses, pier_w, length_mm, top_mortar_gap, false);
-
-        translate([pier_x, 0, 0])
-            column_mm(base_courses, pier_w, length_mm, top_mortar_gap, false);
+        for (k = [0 : n_arch]) {
+            pier_x = -total_w / 2 + pier_w / 2 + k * pitch;
+            translate([pier_x, 0, 0])
+                column_mm(base_courses, pier_w, length_mm, top_mortar_gap, false);
+        }
     }
 }
 
-// --- Upper Section: Full-width Masonry + Arch at Baseline z = 0 ---
+// --- Upper Section: Full-width Masonry + n Arches at Baseline z = 0 ---
 module upper_arch_section(
-    upper_courses  = max(default_height_bricks - default_arch_base_z_bricks, 1),
-    w_bricks       = default_w_bricks,
-    l_bricks       = default_l_bricks,
-    arch_height    = default_arch_height_bricks,
-    top_mortar_gap = false,
-    arch_fn        = default_arch_fn,
+    n               = default_arch_count,
+    upper_courses   = max(default_height_bricks - default_arch_base_z_bricks, 1),
+    w_bricks        = default_w_bricks,
+    l_bricks        = default_l_bricks,
+    arch_height     = default_arch_height_bricks,
+    top_mortar_gap  = false,
+    arch_fn         = default_arch_fn,
     recess_top_core = true
 ) {
-    width_mm  = dim_from_bricks(max(floor(w_bricks), 1));
+    n_arch    = max(floor(n), 1);
+    pier_w    = dim_from_bricks(max(floor(w_bricks), 1));
     length_mm = dim_from_bricks(max(floor(l_bricks), 1));
+    arch_w    = 2 * arch_inner_radius(arch_height);
+    pitch     = pier_w + arch_w;
+    total_w   = (n_arch + 1) * pier_w + n_arch * arch_w;
+
     total_h   = height_from_courses(upper_courses, top_mortar_gap);
-    core_x    = max(width_mm - 2 * mortar_depth_mm, 0.1);
+    core_x    = max(total_w - 2 * mortar_depth_mm, 0.1);
     core_y    = max(length_mm - 2 * mortar_depth_mm, 0.1);
     core_h    = recess_top_core ? max(total_h - mortar_gap_z, 0.1) : total_h;
     cut_eps   = 0.01;
 
     union() {
         difference() {
-            column_mm(upper_courses, width_mm, length_mm, top_mortar_gap, recess_top_core);
+            column_mm(upper_courses, total_w, length_mm, top_mortar_gap, recess_top_core);
 
-            // Shift semicircular cutout down by 0.01 to avoid coplanar faces at baseline
-            translate([0, 0, -cut_eps])
-                upper_arch_cutout(arch_height, length_mm, mortar_depth_mm, arch_fn);
+            // Shift semicircular cutouts down by 0.01 to avoid coplanar faces at baseline
+            for (i = [0 : n_arch - 1]) {
+                arch_x = -total_w / 2 + pier_w + arch_w / 2 + i * pitch;
+                translate([arch_x, 0, -cut_eps])
+                    upper_arch_cutout(arch_height, length_mm, mortar_depth_mm, arch_fn);
+            }
         }
 
-        round_arch(arch_height, length_mm, arch_fn);
+        for (i = [0 : n_arch - 1]) {
+            arch_x = -total_w / 2 + pier_w + arch_w / 2 + i * pitch;
+            translate([arch_x, 0, 0])
+                round_arch(arch_height, length_mm, arch_fn);
+        }
 
         if (recess_top_core) {
             translate([-core_x / 2, -core_y / 2, 0])
@@ -283,8 +298,7 @@ module upper_arch_section(
                     x_len = core_x,
                     y_len = core_y,
                     z_top = total_h,
-                    nx = 24,
-                    ny = 12,
+                    grid_step = 1.2,
                     base_h = 0.15,
                     wave_amp = 0.05,
                     noise_amp = 0.1,
@@ -300,18 +314,19 @@ module top_wave_noise_cap(
     x_len,
     y_len,
     z_top,
-    nx = 16,
-    ny = 8,
-    base_h = 0.2,
+    nx = 0,
+    ny = 0,
+    grid_step = 1.2,
+    base_h = 0.15,
     wave_amp = 0.05,
-    noise_amp = 0.08,
+    noise_amp = 0.1,
     freq_x = 0.45,
     freq_y = 0.35,
     seed = 42,
     overlap = 0.5
 ) {
-    gx = max(floor(nx), 1);
-    gy = max(floor(ny), 1);
+    gx = nx > 0 ? max(floor(nx), 1) : max(round(x_len / grid_step), 4);
+    gy = ny > 0 ? max(floor(ny), 1) : max(round(y_len / grid_step), 4);
     cols = gx + 1;
     rows = gy + 1;
     grid_n = cols * rows;
@@ -455,8 +470,9 @@ module top_wave_noise_cap(
     polyhedron(points = points, faces = faces, convexity = 10);
 }
 
-// --- Combined Gateway (Lower Two Columns + Upper Arch Section) ---
+// --- Combined Gateway (Lower Columns + Upper Arch Section with n Archways) ---
 module gateway_column(
+    n                   = default_arch_count,
     total_height_bricks = default_height_bricks,
     w_bricks            = default_w_bricks,
     l_bricks            = default_l_bricks,
@@ -470,15 +486,32 @@ module gateway_column(
     baseline_z = height_from_courses(base_c, true);
 
     union() {
-        lower_pier_section(base_c, w_bricks, l_bricks, arch_height, true);
+        lower_pier_section(
+            n              = n,
+            base_courses   = base_c,
+            w_bricks       = w_bricks,
+            l_bricks       = l_bricks,
+            arch_height    = arch_height,
+            top_mortar_gap = true
+        );
 
         translate([0, 0, baseline_z])
-            upper_arch_section(upper_c, w_bricks, l_bricks, arch_height, false, arch_fn, recess_top_core = true);
+            upper_arch_section(
+                n               = n,
+                upper_courses   = upper_c,
+                w_bricks        = w_bricks,
+                l_bricks        = l_bricks,
+                arch_height     = arch_height,
+                top_mortar_gap  = false,
+                arch_fn         = arch_fn,
+                recess_top_core = true
+            );
     }
 }
 
 // --- Call ---
 gateway_column(
+    n                   = default_arch_count,
     total_height_bricks = default_height_bricks,
     w_bricks            = default_w_bricks,
     l_bricks            = default_l_bricks,
