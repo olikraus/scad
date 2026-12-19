@@ -1,13 +1,23 @@
 /*
 
-    gleisbett.scad
+  gleisbett.scad
     
-    optimized for 0.2mm layer height for the slicer
+  (c) olikraus@gmail.com
+
+  This work is licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License. 
+  To view a copy of this license, visit http://creativecommons.org/licenses/by-nc-sa/4.0/.
     
-    540 x 630
+  optimized for 0.2mm layer height for the slicer
+  
+  total size 540 x 630
+
+  History
+    10 Dec 26           Updated the screw holes in the frame d=3.4, larger head
 
 */
 
+// Circle smoothness
+$fn = 16;
 
 // --- Parameters for N scale (1:160, print-optimized) ---
 brick_length = 1.8*2.7;     // + 0.2mm mortar gap = 2.0mm grid pitch
@@ -492,9 +502,10 @@ module gateway_column(
 // --- Globale Standardwerte für den Querschnitt & Auflösung ---
 default_w_top      = 20.0;  // Breite Oberkante Gleisbett (mm)
 default_w_bottom   = 20.0;  // Breite Unterkante Gleisbett (mm)
-default_bed_height = 100.0; // Dicke des Gleisbett-Körpers (mm)
+default_bed_height = 150.0; // Dicke (eigentlich  die Höhe) des Gleisbett-Körpers (mm)
 default_steps      = 4;     // Segmente entlang des Gleises
 default_extra      = 0.0;   // Überlappung (° bei Bögen, mm bei Geraden)
+basement_height = 33; // basement / Keller, muss hoeher sein als die dicke der tiles
 
 
 module doorway(width = 30, height = 30, length = 100) {
@@ -1521,6 +1532,8 @@ module n_r1_270(
     }
 }
 
+
+
 // =========================================================================
 // --- Beispiele für alle n_xyz()-Module ---
 // =========================================================================
@@ -1562,17 +1575,12 @@ h = 50;
 module plan() {
 translate([10, 40, 0])
 
-difference() 
-{
-translate([00,0,5])
-union()
-{
+difference()  {
+translate([0,0,basement_height])
+union() {
 translate([289.3,10,0])
 //===== innenring =====
 union() {
-    
-    
-    
     translate([0, 0, h*3.5/12]) n_14967_14926_14966();
     translate([0, 0, h*3.5/12]) n_r1_270();    // innerster kreis
     translate([8.9, 22.2, 0]) n_r2_90(
@@ -1599,7 +1607,7 @@ union() {
             endhoehe      = h*2.8/12,
             endsteigung   = true
    );
-}
+} // union innenring
 
 
 
@@ -1609,18 +1617,12 @@ translate([20,170,0])
 union() {
 
     difference() {
-
     union() {
         
         translate([-175-29,-8,43])
         rotate([0,0,-22])
         cube([38,68,3]);
 
-        //translate([-100-20,180-170,-5])
-        //rotate([0,0,55])
-        //cube([45,90,h*0.95]);
-        
-        
         translate([-100-20-35,180-120,-5])
         rotate([0,0,55-90])
         gateway_column(
@@ -1636,6 +1638,7 @@ union() {
         //===== linke seite mit abzweigung nach rechts in den innenring =====
         
         translate([-194.6, -104.2, h]) n_14963_14916();  // weiche nach rechts
+        
         translate([-194.6, -104.2-104.2, h]) 
             n_14904(
             );  // gerade unter der weiche    
@@ -1720,10 +1723,10 @@ union() {
         }    
     }
     
-        for( i =[0:5] ) {
-            translate([-190-6,-200+i*40,0.01])
+        for( i =[0:4] ) {
+            translate([-190-6,-186+i*41,0.01])
             rotate([0,0,90])
-            door(depth=40);
+            door(depth=40, width = 30, height=27);
         }
     
         translate([-179, 10, -0.01])
@@ -1775,11 +1778,31 @@ union() {
 }
 
 }  // overall union
+
+// die gleise stehen unten ueber, mit dem cube unten, werden die gleise unten abgeschnittten.
+// eigentlich gar nicht notwendig, weil das beim bilden der puzzleteile nochmal passiert.
 translate([0,0,-100])
 cube([1000,1000,200], center=true);
+
+for( i =[0:1] ) {
+  translate([0,i*(basement_height*2.3+10)+22,0])
+  rotate([0,90,0])
+  cylinder(r = basement_height-3, h=1000, center=true);
+
+for( i =[0:1] ) {
+  translate([i*(basement_height*2.3+10)+50,0,0])
+  rotate([90,0,0])
+  cylinder(r = basement_height-3, h=1000, center=true);
+}
+
+}
+
+
 }  // difference
 
-} // module
+
+
+} // module plan
 
 
 
@@ -1804,8 +1827,6 @@ head_diameter = 24;   // Diameter of the rounded puzzle head
 tab_depth     = 14;   // Protrusion depth beyond the tile edge
 clearance     = 0.35; // Extra socket gap for 3D printing fit
 
-// Circle smoothness
-$fn = 64;
 
 // ------------------------------------------
 // Rounded 2D connector profile (+Y direction, centered at X = 0)
@@ -1839,6 +1860,32 @@ module cutout_down() {
     mid_x = tile_width / 2;
         translate([mid_x, 0, 0])
             puzzle_tab_2d(clearance);
+}
+
+module puzzle_cutout(height=20, offset=0) {
+        hull() {
+            translate([offset,-2,tile_height+height])
+            sphere(r=2);
+            translate([0,0,tile_height-0.01])
+                linear_extrude(height = 1)
+                puzzle_tab_2d(clearance);
+        }
+        translate([0,0,-0.1])
+        linear_extrude(height = tile_height+0.2)
+        puzzle_tab_2d(clearance);
+}
+
+module cutout_leftx(height=20, offset=0) {
+    mid_y = tile_length / 2;
+        translate([0, mid_y, 0])
+            rotate([0, 0, -90])
+              puzzle_cutout(height=height, offset=offset);
+}
+
+module cutout_downx(height=20, offset=0) {
+    mid_x = tile_width / 2;
+        translate([mid_x, 0, 0])
+          puzzle_cutout(height=height, offset=offset);
 }
 
 // ------------------------------------------
@@ -1912,49 +1959,98 @@ module base_tile_2d(edges = [0, 0, 0, 0]) {
 // Tabs point up (+Y) and right (+X); sockets sit on bottom (-Y) and left (-X)
 // ------------------------------------------
 
+  module cmirror(vec=[0,1,0]) {
+    children();
+    mirror(vec) 
+    children();
+}
+
+module frame_screw_cutout() {
+  translate([tile_width/2,tile_length/2,0])
+  cmirror([1,0,0])
+  cmirror([0,1,0])
+  cmirror([-tile_length*1.2, tile_width,0])
+  translate([0,-frame_width*1.15,0])
+  translate([tile_width/2-frame_width/2,tile_length/2-frame_width/2,0])
+  union() {
+    translate([0,0,tile_height-2.4])
+    cylinder(d1=3, d2=6, h=5.01);
+    translate([0,0,-0.01])
+    cylinder(d=3.4, h=tile_height+0.02);
+    }
+}
+
 module tile_top_left() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([0, -1, 1, 0]);
+    frame_screw_cutout();
+  }
 }
 
 module tile_top_mid() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([0, -1, 1, -1]);
+    frame_screw_cutout();
+  }
 }
 
 module tile_top_right() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([0, -1, 0, -1]);
+    frame_screw_cutout();
+  }
 }
 
 module tile_mid_left() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([1, -1, 1, 0]);
+    frame_screw_cutout();
+  }
 }
 
 module tile_mid_mid() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([1, -1, 1, -1]);
+    frame_screw_cutout();
+  }
 }
 
 module tile_mid_right() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([1, -1, 0, -1]);
+    frame_screw_cutout();
+  }
 }
 
+
 module tile_bottom_left() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([1, 0, 1, 0]);
+    frame_screw_cutout();
+  }
 }
 
 module tile_bottom_mid() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([1, 0, 1, -1]);
+    frame_screw_cutout();
+  }
 }
 
 module tile_bottom_right() {
+  difference() {
     linear_extrude(height = tile_height)
         base_tile_2d([1, 0, 0, -1]);
+    frame_screw_cutout();
+  }
 }
 
 // ------------------------------------------
@@ -1992,7 +2088,6 @@ module plan_tile()
 }
 
 
-
 module plan_top_left() {    
     difference() {
         intersection() {
@@ -2001,8 +2096,9 @@ module plan_top_left() {
             plan();
         }
     }
-    translate([-tile_width,tile_length,-0.1])
+    translate([-tile_width,tile_length,0])
     tile_top_left();
+    
 }
 
 
@@ -2013,11 +2109,12 @@ module plan_top_mid() {
             plan_tile();
             plan();
         }
-        translate([0,tile_length,-0.1])
-        linear_extrude(height = tile_height+0.2)
-        cutout_left();
+        translate([0,tile_length,-0.01])
+        //linear_extrude(height = tile_height+0.2)
+        //cutout_left();
+        cutout_leftx(height=18, offset=0);
     }
-    translate([0,tile_length,-0.1])
+    translate([0,tile_length,0])
     tile_top_mid();
 }
 
@@ -2028,15 +2125,13 @@ module plan_top_right() {
             plan_tile();
             plan(); 
         }
-        translate([tile_width,tile_length,-0.1])
-        linear_extrude(height = tile_height+0.2)
-        cutout_left();
+        translate([tile_width,tile_length,-0.01])
+        cutout_leftx(height=14, offset=3);
 
-        translate([tile_width,tile_length,-0.1])
-        linear_extrude(height = tile_height+0.2)
-        cutout_down();
+        translate([tile_width,tile_length,-0.01])
+        cutout_downx(height=18, offset=8);
     }
-    translate([tile_width,tile_length,-0.1])
+    translate([tile_width,tile_length,0])
     tile_top_right();
 }
 
@@ -2048,11 +2143,10 @@ module plan_mid_left() {
             plan_tile();
             plan();
         }
-        translate([-tile_width,0,-0.1])
-        linear_extrude(height = tile_height+0.2)
-        cutout_down();
+        translate([-tile_width,0,-0.01])
+        cutout_downx(height=12, offset=-5);
    }
-    translate([-tile_width,0,-0.1])
+    translate([-tile_width,0,0])
     tile_mid_left();
 }
 
@@ -2065,7 +2159,7 @@ module plan_mid_mid() {
             plan();
         }
     }
-    translate([0,0,-0.1])
+    translate([0,0,0])
     tile_mid_mid();
 }
 
@@ -2076,12 +2170,11 @@ module plan_mid_right() {
             plan_tile();
             plan(); 
         }
-        translate([tile_width,0,-0.1])
-        linear_extrude(height = tile_height+0.2)
-        cutout_down();
+        translate([tile_width,0,-0.01])
+        cutout_downx();
 
     }
-    translate([tile_width,0,-0.1])
+    translate([tile_width,0,0])
     tile_mid_right();
 }
 
@@ -2094,7 +2187,7 @@ module plan_bottom_left() {
             plan();
         }
     }
-    translate([-tile_width,-tile_length,-0.1])
+    translate([-tile_width,-tile_length,0])
     tile_bottom_left();
 }
 
@@ -2106,11 +2199,10 @@ module plan_bottom_mid() {
             plan_tile();
             plan();
         }
-        translate([0,-tile_length,-0.1])
-        linear_extrude(height = tile_height+0.2)
-        cutout_left();
+        translate([0,-tile_length,-0.01])
+        cutout_leftx(height=14, offset=-6);
     }
-    translate([0,-tile_length,-0.1])
+    translate([0,-tile_length,0])
     tile_bottom_mid();
 }
 
@@ -2122,18 +2214,17 @@ module plan_bottom_right() {
             plan(); 
         }
         translate([tile_width,-tile_length,-0.1])
-        linear_extrude(height = tile_height+0.2)
-        cutout_left();
+        cutout_leftx(height=18, offset=0);
 
     }
-    translate([tile_width,-tile_length,-0.1])
+    translate([tile_width,-tile_length,0])
     tile_bottom_right();
 }
 
 
 
 
-plan();
+//plan();
 
 /*
 plan_top_left();
