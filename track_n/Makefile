@@ -7,7 +7,7 @@
 # SCAD=gleisbett.scad mauer.scad
 # SCAD=mauer.scad
 SCAD=$(wildcard plan*.scad) mauer.scad
-#SCAD=plan_mid_left.scad 
+# SCAD=plan_top_left.scad 
 
 STL=$(SCAD:.scad=.stl)
 PNG=$(SCAD:.scad=.png)

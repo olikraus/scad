@@ -1580,24 +1580,38 @@ translate([0,0,basement_height])
 union() {
 translate([289.3,10,0])
 //===== innenring =====
+
 union() {
     translate([0, 0, h*3.5/12]) n_14967_14926_14966();
     translate([0, 0, h*3.5/12]) n_r1_270();    // innerster kreis
-    translate([8.9, 22.2, 0]) n_r2_90(
+    // oberer rechter viertelkreis anschluss an die bogen weiche 
+
+  
+    translate([8.9, 22.2, 0]) difference() {
+            n_r2_90(
             starthoehe    = h*3.5/12,
             startsteigung = true,
             endhoehe      = h*7.2/12,
             endsteigung   = true
+          );
+          // cutout the upper surface of the connected round track so that the inner ring can proceed. 
+          translate([-default_w_top,-5,h*3.5/12])
+          rotate([0,0,16.6])
+          cube([20, 60, 10]);
+    }
     
-    );
     
+    // unterer linker vierteilkreis anschluss an die bogen weiche
     translate([1550.4-2000, 24.5, 0]) rotate([0,0,180]) n_r2_90(
             starthoehe    = h*0/12,
             startsteigung = false,
             endhoehe      = h*3.5/12,
             endsteigung   = true
     );
+    // eigentlich bräuchten wir hier auch den cutout, aber das wird wegen der schräge kompliziert. vielleicht klappt es ja mit einer feile
     
+
+  
     translate([-449.6, 24.5, 0]) n_14904();  // anschluss am linken ende, null-neveau    
     
     translate([-449.6, 24.5+104.2, 0]) // 120 grad bogen am obigen n_14904
@@ -1607,6 +1621,7 @@ union() {
             endhoehe      = h*2.8/12,
             endsteigung   = true
    );
+   
 } // union innenring
 
 
@@ -1619,10 +1634,13 @@ union() {
     difference() {
     union() {
         
-        translate([-175-29,-8,43])
-        rotate([0,0,-22])
-        cube([38,68,3]);
+        
+        //translate([-175-29,-8,43])
+        //rotate([0,0,-22])
+        //cube([38,68,3]);
 
+        // das gateway hat wohl irgendein problem...
+        /*
         translate([-100-20-35,180-120,-5])
         rotate([0,0,55-90])
         gateway_column(
@@ -1634,6 +1652,7 @@ union() {
             arch_base_z_bricks  = 11,   // default_arch_base_z_bricks
             arch_fn             = default_arch_fn
         );
+        */
         
         //===== linke seite mit abzweigung nach rechts in den innenring =====
         
@@ -1653,6 +1672,7 @@ union() {
                 endsteigung   = true
         
             );                      // ended dann horizontal
+            
         translate([0,90.4,0])
         rotate([0,0,-90])  // ursprung von 14907 ist dann links, führt n_r1_60() weiter
         n_14907(
@@ -1788,22 +1808,64 @@ for( i =[0:1] ) {
   translate([0,i*(basement_height*2.3+10)+22,0])
   rotate([0,90,0])
   cylinder(r = basement_height-3, h=1000, center=true);
-
-for( i =[0:1] ) {
-  translate([i*(basement_height*2.3+10)+50,0,0])
-  rotate([90,0,0])
-  cylinder(r = basement_height-3, h=1000, center=true);
 }
 
-}
+  for( i =[0:1] ) {
+    translate([i*(basement_height*2.3+10)+37,0,0])
+    rotate([90,0,0])
+    cylinder(r = basement_height-3, h=1000, center=true);
+  }
+  
+  translate([0,-20,0])
+  rotate([90,0,-45])
+  translate([0,0,-400])
+  cylinder(r = basement_height-3, h=200, center=true);
 
+  translate([-50,200,0])
+  rotate([90,0,55])
+  translate([0,0,-110])
+  cylinder(r = basement_height-3, h=200, center=true);
+
+  translate([-30,270,0])
+  rotate([90,0,35])
+  translate([0,0,-100])
+  cylinder(r = basement_height-3, h=200, center=true);
+
+
+  // bottom left
+  rotate([90,0,-43])
+  translate([0,0,120])
+  cylinder(r = basement_height-3, h=200, center=true);
+
+  // bottom left
+  translate([0,-70,0])
+  rotate([90,0,-22])
+  translate([0,0,220])
+  cylinder(r = basement_height-3, h=200, center=true);
+
+  /*
+  translate([0,-70,basement_height+6])
+  rotate([90,0,-41])
+  translate([0,0,220])
+  cylinder(r = basement_height-3, h=200, center=true);
+  */
 
 }  // difference
 
 
+/*
+  translate([0,200,0])
+  rotate([90,0,45])
+  translate([0,0,-150])
+  cylinder(r = basement_height-3, h=200, center=true);
 
+  translate([0,270,0])
+  rotate([90,0,25])
+  translate([0,0,-160])
+  cylinder(r = basement_height-3, h=200, center=true);
+*/
 } // module plan
-
+  
 
 
 //=====================================================================
