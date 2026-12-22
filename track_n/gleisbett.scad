@@ -1815,16 +1815,23 @@ for( i =[0:1] ) {
     rotate([90,0,0])
     cylinder(r = basement_height-3, h=1000, center=true);
   }
-  
+
+  // top right
   translate([0,-20,0])
   rotate([90,0,-45])
-  translate([0,0,-400])
+  translate([0,0,-430])
+  cylinder(r = basement_height-3, h=200, center=true);
+
+  translate([0,-20,0])
+  rotate([90,0,-32])
+  translate([0,0,-500])
   cylinder(r = basement_height-3, h=200, center=true);
 
   translate([-50,200,0])
   rotate([90,0,55])
   translate([0,0,-110])
   cylinder(r = basement_height-3, h=200, center=true);
+
 
   translate([-30,270,0])
   rotate([90,0,35])
